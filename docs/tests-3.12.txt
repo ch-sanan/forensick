@@ -1,0 +1,84 @@
+test_coordinates_are_clues (test_field.FieldTests.test_coordinates_are_clues) ... ok
+test_extra_png_rows (test_field.FieldTests.test_extra_png_rows) ... ok
+test_grid (test_field.FieldTests.test_grid) ... ok
+test_jpeg_fields (test_field.FieldTests.test_jpeg_fields) ... ok
+test_malformed_text (test_field.FieldTests.test_malformed_text) ... ok
+test_oversize_repeated_noise (test_field.FieldTests.test_oversize_repeated_noise) ... ok
+test_oversize_stream_boundary (test_field.FieldTests.test_oversize_stream_boundary) ... ok
+test_short_custom_prefix_binary (test_field.FieldTests.test_short_custom_prefix_binary) ... ok
+test_udp_order_and_isolation (test_field.FieldTests.test_udp_order_and_isolation) ... ok
+test_udp_port_bytes (test_field.FieldTests.test_udp_port_bytes) ... ok
+test_unsafe_row_repair_skipped (test_field.FieldTests.test_unsafe_row_repair_skipped) ... ok
+test_whitespace (test_field.FieldTests.test_whitespace) ... ok
+test_zip_directory_payload (test_field.FieldTests.test_zip_directory_payload) ... ok
+test_archive_chains (test_forensick.ForensickTests.test_archive_chains) ... ok
+test_budget_marks_partial (test_forensick.ForensickTests.test_budget_marks_partial) ... ok
+test_chunk_boundary (test_forensick.ForensickTests.test_chunk_boundary) ... ok
+test_complete_pem_is_extracted (test_forensick.ForensickTests.test_complete_pem_is_extracted) ... ok
+test_corrupt_png_crc_detected (test_forensick.ForensickTests.test_corrupt_png_crc_detected) ... ok
+test_custom_prefix_is_literal (test_forensick.ForensickTests.test_custom_prefix_is_literal) ... ok
+test_depth_and_file_limits (test_forensick.ForensickTests.test_depth_and_file_limits) ... ok
+test_dns_pointer_loop_rejected (test_forensick.ForensickTests.test_dns_pointer_loop_rejected) ... ok
+test_dtmf (test_forensick.ForensickTests.test_dtmf) ... ok
+test_duplicates_preserve_aliases (test_forensick.ForensickTests.test_duplicates_preserve_aliases) ... ok
+test_expansion_limit (test_forensick.ForensickTests.test_expansion_limit) ... ok
+test_external_output_and_timeout (test_forensick.ForensickTests.test_external_output_and_timeout) ... ok
+test_input_symlink_rejected (test_forensick.ForensickTests.test_input_symlink_rejected) ... skipped 'POSIX symlink test'
+test_inspection_limit_and_prefix_hash (test_forensick.ForensickTests.test_inspection_limit_and_prefix_hash) ... ok
+test_negative_plaintext_has_no_flag (test_forensick.ForensickTests.test_negative_plaintext_has_no_flag) ... ok
+test_nested_decoding_and_explain (test_forensick.ForensickTests.test_nested_decoding_and_explain) ... ok
+test_pdf_text (test_forensick.ForensickTests.test_pdf_text) ... ok
+test_plaintext_flags_credentials_and_basic (test_forensick.ForensickTests.test_plaintext_flags_credentials_and_basic) ... ok
+test_png_lsb (test_forensick.ForensickTests.test_png_lsb) ... ok
+test_redaction (test_forensick.ForensickTests.test_redaction) ... ok
+test_reports_escape_and_sqlite (test_forensick.ForensickTests.test_reports_escape_and_sqlite) ... ok
+test_sqlite_table_extraction (test_forensick.ForensickTests.test_sqlite_table_extraction) ... ok
+test_stdlib_only_cli (test_forensick.ForensickTests.test_stdlib_only_cli) ... ok
+test_tar_symlink_rejected_regular_file_scanned (test_forensick.ForensickTests.test_tar_symlink_rejected_regular_file_scanned) ... ok
+test_tcp_reassembly_out_of_order_and_retransmission (test_forensick.ForensickTests.test_tcp_reassembly_out_of_order_and_retransmission) ... ok
+test_utf16_both_endians (test_forensick.ForensickTests.test_utf16_both_endians) ... ok
+test_zip_traversal_and_symlinks_rejected (test_forensick.ForensickTests.test_zip_traversal_and_symlinks_rejected) ... ok
+test_alpha_and_filters (test_release.Release.test_alpha_and_filters) ... ok
+test_b64_assignment (test_release.Release.test_b64_assignment) ... ok
+test_bad_block_preserves_prior_packets (test_release.Release.test_bad_block_preserves_prior_packets) ... ok
+test_bad_zip_warning (test_release.Release.test_bad_zip_warning) ... ok
+test_cli_bad_report (test_release.Release.test_cli_bad_report) ... ok
+test_cli_shorthand_and_listing (test_release.Release.test_cli_shorthand_and_listing) ... ok
+test_cli_validation (test_release.Release.test_cli_validation) ... ok
+test_compressed_png_limit (test_release.Release.test_compressed_png_limit) ... ok
+test_decode_case_retains_source (test_release.Release.test_decode_case_retains_source) ... ok
+test_distinct_offsets_and_overlap (test_release.Release.test_distinct_offsets_and_overlap) ... ok
+test_duplicate_name_clue (test_release.Release.test_duplicate_name_clue) ... ok
+test_exact_prefix_boundary (test_release.Release.test_exact_prefix_boundary) ... ok
+test_ffmpeg_opt_in (test_release.Release.test_ffmpeg_opt_in) ... ok
+test_gui_worker (test_release.Release.test_gui_worker) ... ok
+test_itxt_and_malformed_chunk (test_release.Release.test_itxt_and_malformed_chunk) ... ok
+test_new_deep_transforms (test_release.Release.test_new_deep_transforms) ... ok
+test_no_cross_section_merge (test_release.Release.test_no_cross_section_merge) ... ok
+test_no_password_in_report (test_release.Release.test_no_password_in_report) ... ok
+test_no_prefix_dedup (test_release.Release.test_no_prefix_dedup) ... ok
+test_no_shifted_unicode_alias (test_release.Release.test_no_shifted_unicode_alias) ... ok
+test_pcapng_both_byte_orders (test_release.Release.test_pcapng_both_byte_orders) ... ok
+test_portable_png (test_release.Release.test_portable_png) ... ok
+test_prefix_only_does_not_open_whole_zip (test_release.Release.test_prefix_only_does_not_open_whole_zip) ... ok
+test_redaction_all_exports (test_release.Release.test_redaction_all_exports) ... ok
+test_simple_packet_no_invented_timestamp (test_release.Release.test_simple_packet_no_invented_timestamp) ... ok
+test_zip_duplicate_and_empty_entries (test_release.Release.test_zip_duplicate_and_empty_entries) ... ok
+test_7z_encrypted_header_password (test_upgrades.UpgradeTests.test_7z_encrypted_header_password) ... skipped 'py7zr optional dependency missing'
+test_7z_output_limit (test_upgrades.UpgradeTests.test_7z_output_limit) ... skipped 'py7zr optional dependency missing'
+test_aes_zip_known_password (test_upgrades.UpgradeTests.test_aes_zip_known_password) ... skipped 'pyzipper optional dependency missing'
+test_full_stream_hash_and_tail_flag_decode (test_upgrades.UpgradeTests.test_full_stream_hash_and_tail_flag_decode) ... ok
+test_hash_identification_ambiguity (test_upgrades.UpgradeTests.test_hash_identification_ambiguity) ... ok
+test_jwt_hmac_correct_wrong_and_claims (test_upgrades.UpgradeTests.test_jwt_hmac_correct_wrong_and_claims) ... skipped 'jwt optional dependency missing'
+test_jwt_scan_integration (test_upgrades.UpgradeTests.test_jwt_scan_integration) ... skipped 'jwt optional dependency missing'
+test_mp3_decoding_and_dtmf (test_upgrades.UpgradeTests.test_mp3_decoding_and_dtmf) ... ok
+test_native_fat_deleted_recovery (test_upgrades.UpgradeTests.test_native_fat_deleted_recovery) ... ok
+test_rar_stored_extraction (test_upgrades.UpgradeTests.test_rar_stored_extraction) ... skipped 'rarfile optional dependency missing'
+test_rar_traversal_rejection (test_upgrades.UpgradeTests.test_rar_traversal_rejection) ... skipped 'rarfile optional dependency missing'
+test_rsa_key_validation_and_jwt (test_upgrades.UpgradeTests.test_rsa_key_validation_and_jwt) ... ok
+test_wal_incorporated_without_original_changes (test_upgrades.UpgradeTests.test_wal_incorporated_without_original_changes) ... ok
+
+----------------------------------------------------------------------
+Ran 79 tests in 14.429s
+
+OK (skipped=8)

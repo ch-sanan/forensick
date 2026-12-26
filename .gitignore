@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+build/
+*.egg-info/
+
+# Downloaded OCR model and benchmark files
+tessdata/
+challenge-inputs/
+
+# Scan results can hold private data
+forensick-case-*/
+first-case/
+run-full/
+run-core/

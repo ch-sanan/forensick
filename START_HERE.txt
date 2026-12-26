@@ -1,0 +1,29 @@
+forensick 0.4.1   |   CTF forensics
+
+Extract the whole ZIP before launching. You need Python 3.11 or later.
+
+Windows
+  For full image, QR, audio and PDF checks, use Python 3.14 and run
+  setup-vision.cmd once. This downloads optional packages and an English
+  OCR model into the extracted folder. Scans themselves stay offline.
+  Double-click forensick.cmd. The desktop window needs Python with Tk.
+  Choose Folder, select examples\demo-data, choose deep, then Run scan.
+  Expect six unique flags. Open the HTML report and select a finding ID
+  to see which artifact produced it. Save new cases outside your evidence.
+
+PowerShell
+  After optional setup, replace "py -3" with ".venv\Scripts\python.exe".
+  py -3 forensick.pyz examples\demo-data --deep --flags-only -o first-case
+  py -3 forensick.pyz flags first-case
+  py -3 forensick.pyz doctor
+
+macOS or Linux
+  python3 forensick.pyz examples/demo-data --deep --flags-only -o first-case
+
+Choose a new output directory for each scan, or omit -o for an automatic name.
+The core runs without pip. Optional media and document libraries add features.
+See README.md and docs/USAGE.md for setup, docs/changes-0.4.1.md for fixes and docs/benchmark.html
+for the 0.4.0 results and limitations.
+
+Treat extracted files as untrusted. Redaction applies to reports and live findings.
+It leaves raw extracted files and preview images in the case.

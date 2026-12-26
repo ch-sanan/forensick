@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forensick-ctf"
+version = "0.4.1"
+description = "Offline CTF forensics and DFIR evidence workbench"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+
+[project.optional-dependencies]
+media = ["Pillow>=10.4", "numpy>=1.26", "matplotlib>=3.8"]
+documents = ["pypdf>=5"]
+archives = ["pyzipper>=0.4", "py7zr>=1.1", "rarfile>=4.2"]
+crypto = ["cryptography>=44", "PyJWT>=2.10"]
+dfir = ["volatility3>=2"]
+vision = ["Pillow>=10.4", "numpy>=1.26", "zxing-cpp>=2.3", "tesserocr>=2.8"]
+all = ["zxing-cpp>=2.3", "tesserocr>=2.8", "Pillow>=10.4", "numpy>=1.26", "matplotlib>=3.8", "pypdf>=5", "pyzipper>=0.4", "py7zr>=1.1", "rarfile>=4.2", "cryptography>=44", "PyJWT>=2.10", "volatility3>=2"]
+test = ["pytest>=8"]
+
+[project.scripts]
+forensick = "forensick.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["forensick*"]

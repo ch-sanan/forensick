@@ -1,0 +1,19 @@
+forensick 0.4.1 validation
+
+Windows 11, Python 3.14.0, with Pillow, NumPy and FFmpeg
+109 tests run: 99 passed, 10 skipped, 0 failures. Log: tests-0.4.1.txt
+Skipped: POSIX symlink, and PDF, 7z, AES ZIP, RAR, JWT and key checks whose
+optional libraries were not installed. OCR and QR were not run either.
+
+The new regression tests were also run against 0.4.0, where they fail.
+
+About 34,000 damaged ZIP, GZIP, BZIP2, XZ, PNG, JPEG, BMP and PDF inputs went
+through the new parsers with three fixed seeds. This found one endless loop in
+the new ZIP reader, which was fixed and has its own test. 450 more damaged
+files went through complete deep scans with every source hash unchanged.
+
+The TShark adapter was run on the demo capture and FFmpeg on a generated MP3.
+
+Not done for 0.4.1: the public benchmark, Linux, macOS, other Python versions,
+and a manual check of the desktop window. tests-3.14.txt, tests-3.12.txt,
+replay.txt, results.csv and benchmark.html describe 0.4.0.
