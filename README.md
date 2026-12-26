@@ -1,13 +1,36 @@
-# forensick
+<div align="center">
+<pre>
+           _______________                
+         .'               '.              
+        /     CTF{ ? }      \             
+        \                   /             
+         '._______________.'\\            
+                             \\           
+                              \\          
+  __                          _      _    
+ / _| ___  _ __ ___ _ __  ___(_) ___| | __
+| |_ / _ \| '__/ _ \ '_ \/ __| |/ __| |/ /
+|  _| (_) | | |  __/ | | \__ \ | (__|   &lt; 
+|_|  \___/|_|  \___|_| |_|___/_|\___|_|\_\
+</pre>
 
-**An offline forensics scanner for CTF challenges.** Point it at a file or folder you know nothing about. It unpacks, decodes and searches everything inside, lists the flags it finds, and shows exactly where each one came from.
+**Offline forensics scanner for CTF players**
 
-It is written in Python. The basic scans need no extra packages, and nothing you scan leaves your computer.
+Unpack, decode and search any challenge file for flags, and trace every result back to its source.
 
-**Author:** Sanan Chaudhary ([@ch-sanan](https://github.com/ch-sanan))
+![Version 0.4.1](https://img.shields.io/badge/version-0.4.1-2ea44f)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
+![Required packages: none](https://img.shields.io/badge/required_packages-none-555)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[Installation](#installation) · [Quick start](#quick-start) · [CTF workflow](#ctf-workflow) · [Playbook](#playbook) · [Commands](#commands) · [Manual](docs/MANUAL.md)
+
+</div>
+
+---
 
 ```text
-$ py -3 forensick.pyz examples/demo-data --deep --flags-only -o first-case
+$ python3 forensick.pyz examples/demo-data --deep --flags-only -o first-case
 
 complete-with-warnings | 22 artifacts | 6 flag hits | 5 credential findings | 0.691s
 F00021  A00011 +0  high  CTF{assigned_base64}
@@ -18,171 +41,185 @@ F00032  A00017 +0  high  CTF{utf16_recovered}
 F00035  A00022 +0  high  CTF{follow_the_evidence}
 ```
 
-Every scan also saves a report you can click through:
+## Features
 
-![The HTML report: a count of each kind of finding, the six flags found in the demo, and a table of findings](docs/report.png)
+- **Recursive.** Everything found inside a file is scanned too, such as a ZIP behind a picture or Base64 inside Base64.
+- **Traceable.** Each flag comes with its file, byte offset and every decoding step.
+- **Offline.** Scans never use the internet and never open links found in the evidence.
+- **Portable.** One 68 KB file that runs on plain Python.
+- **Made for damaged files.** Reads joined, cut-off and falsely locked archives, and repairs broken PNG signatures.
 
-## Contents
+| Evidence | Coverage |
+|---|---|
+| **Encodings** | Base64, Base32, Base85, hex, decimal codes, UTF-16, reversed text, whitespace messages |
+| **Archives** | ZIP, TAR, gzip, bzip2, xz. With extras: 7z, RAR, AES-encrypted ZIP |
+| **Images** | Metadata, data after the end of the file, lowest-bit messages (RGB, BGR, RGBA, single colours). With extras: QR codes, OCR |
+| **Network** | PCAP and PCAPNG, TCP stream reassembly, DNS questions, UDP clues |
+| **Audio** | DTMF tones, Morse code and WAV sample bits, with extras |
+| **Documents** | SQLite. With extras: PDF text, images and attachments |
+| **Disk and memory** | Deleted files on FAT images. Other disks and memory images through The Sleuth Kit and Volatility 3 |
+| **Secrets** | Passwords, private keys, JWTs, API keys and hashes |
 
-- [Download](#download)
-- [Quick start](#quick-start)
-- [Commands](#commands)
-- [What it finds](#what-it-finds)
-- [How it works](#how-it-works)
-- [Specs](#specs)
-- [Results](#results)
-- [Limits](#limits)
-- [Repository layout](#repository-layout)
-- [License](#license)
+## Installation
 
-More detail: [Usage guide](docs/USAGE.md) · [How it works, with diagrams](docs/HOW-IT-WORKS.md) · [Benchmark results](docs/RESULTS.md) · [What changed in 0.4.1](docs/changes-0.4.1.md)
+**Requirement:** [Python](https://www.python.org/downloads/) 3.11 or later. Nothing else is needed for the core scanner.
 
-## Download
+**Linux (Kali, Ubuntu, Debian) and macOS**
 
-You need [Python](https://www.python.org/downloads/) 3.11 or later.
+```bash
+git clone https://github.com/ch-sanan/forensick.git
+cd forensick
+python3 forensick.pyz --version
+```
 
-**With Git:**
+**Windows (PowerShell)**
 
 ```powershell
 git clone https://github.com/ch-sanan/forensick.git
 cd forensick
+py -3 forensick.pyz --version
 ```
 
-**Without Git:** [download the ZIP](https://github.com/ch-sanan/forensick/archive/refs/heads/main.zip) and extract it.
+**Without Git:** download [forensick.pyz](https://github.com/ch-sanan/forensick/raw/main/forensick.pyz) and run it from any folder, or get the [full ZIP](https://github.com/ch-sanan/forensick/archive/refs/heads/main.zip).
 
-**Only the program:** [forensick.pyz](https://github.com/ch-sanan/forensick/raw/main/forensick.pyz) is the whole scanner in one file (68 KB). It runs from any folder.
+**Recommended for CTFs:** add the optional packages for QR codes, OCR, audio, PDF, 7z and RAR. On Windows, run `setup-vision.cmd` for QR, OCR, audio and PDF. For Linux and the full set, follow the [installation guide](docs/INSTALL.md#optional-extras).
+
+Check what is available at any time:
+
+```bash
+python3 forensick.pyz doctor
+```
+
+> The examples below use `python3 forensick.pyz`. On Windows, type `py -3 forensick.pyz`.
 
 ## Quick start
 
-Run these in the `forensick` folder. On Linux and macOS, type `python3` instead of `py -3`.
+```bash
+# Try the demo: seven files, six flags
+python3 forensick.pyz examples/demo-data --deep --flags-only -o first-case
 
-**1. Try the demo.** It has seven small files with six hidden flags.
+# Scan a challenge
+python3 forensick.pyz challenge.zip --deep --flag-prefix picoCTF
 
-```powershell
-py -3 forensick.pyz examples/demo-data --deep --flags-only -o first-case
+# Prefer a window?
+python3 forensick.pyz gui
 ```
 
-**2. Open the report.** It is `first-case/report.html`. Click a finding, then follow the links back to the file it came from.
+Then open `report.html` in the results folder:
 
-**3. Scan a real challenge.** Give the event's flag prefix, without the brackets.
+![forensick HTML report showing counts for each kind of finding, six flags and a table of findings](docs/report.png)
 
-```powershell
-py -3 forensick.pyz challenge.zip --deep --flag-prefix picoCTF
+## CTF workflow
+
+**1. Take a quick look.** This takes seconds and catches the easy flags.
+
+```bash
+python3 forensick.pyz challenge.bin --quick --flags-only
 ```
 
-If you prefer a window to typing commands, double-click `forensick.cmd` on Windows, or run `py -3 forensick.pyz gui`.
+**2. Go deep with the event's prefix.** Leave out the brackets. The prefix removes false flags and lets the deep checks try more.
 
-**Optional extras.** QR codes, text in pictures (OCR), PDF, 7z and RAR need extra packages. On Windows, run `setup-vision.cmd` once for the QR, OCR and PDF part. The [usage guide](docs/USAGE.md#optional-extras) covers the rest.
+```bash
+python3 forensick.pyz challenge.bin --deep --flag-prefix picoCTF -o case1
+```
+
+**3. Check where the flag came from.** Events plant decoys, so look before you submit.
+
+```bash
+python3 forensick.pyz explain F00025 --case case1
+```
+
+**4. No flag? Use the clues.**
+
+- Read the warnings in `report.html`. They show what couldn't be opened, and why.
+- Look at the passwords, comments and odd strings it listed. One of them may open the next layer.
+- Look through `case1/artifacts/` for pictures and files that need a human eye.
+- Scan again with a password you found: `--password-file pw.txt`.
+- Try ROT13, XOR and classic ciphers by hand. forensick leaves them out on purpose.
+
+## Playbook
+
+Put `python3 forensick.pyz` before each command.
+
+| Challenge | Command | Notes |
+|---|---|---|
+| Unknown file | `mystery.bin --deep` | The type is read from the contents, not the name |
+| Image steganography | `image.png --deep --tools zsteg,exiftool` | Works without the outside tools too |
+| QR code or text in an image | `image.png --deep` | Needs the `vision` extra |
+| Network capture | `capture.pcapng --deep` | Add `--tools tshark` for more detail |
+| Audio, WAV | `sound.wav --deep` | Needs the `media` extra |
+| Audio, MP3 or FLAC | `sound.mp3 --deep --tools ffmpeg` | Needs FFmpeg and the `media` extra |
+| Locked ZIP or PDF | `locked.zip --password-file pw.txt` | For a password you know. It doesn't crack |
+| PDF | `file.pdf --deep` | Needs the `documents` extra |
+| Office document with macros | `file.doc --deep --tools olevba` | Needs olevba |
+| Disk image | `disk.img --recover-deleted --budget 300` | Built in for FAT. Others need The Sleuth Kit |
+| Memory image | `memory.raw --profile memory-windows --budget 900` | Needs Volatility 3 and local symbols |
+| Encoded text | `decode "Q1RGe2RlY29kZX0=" --deep` | Quotes keep the shell from changing it |
+| A whole folder | `evidence/ --deep --focus flags,credentials` | Keep result folders outside it |
 
 ## Commands
 
-Put `py -3 forensick.pyz` before each of these.
-
-| Goal | Command |
+| Command | Purpose |
 |---|---|
-| Quick first look | `scan challenge.zip --quick --flags-only` |
-| Look for one event's flags | `scan evidence --deep --flag-prefix picoCTF --focus flags` |
-| Scan several files | `scan "holiday photo.png" capture.pcapng --deep` |
-| Decode a piece of text | `decode Q1RGe2RlY29kZX0= --deep` |
-| Recover deleted files from a disk copy | `scan disk.img --recover-deleted --budget 300` |
-| List the flags of an old scan again | `flags first-case` |
-| Show where a finding came from | `explain F00025 --case first-case` |
-| Export a report | `report --case first-case --format csv -o events.csv` |
-| Guess the type of a hash | `hashinfo 5f4dcc3b5aa765d61d8327deb882cf99` |
-| See which extras are installed | `doctor` |
-| Open the window | `gui` |
+| `scan PATH...` | Scan files or folders. The word `scan` is optional |
+| `decode TEXT` | Decode a piece of text |
+| `flags CASE` | List the flags of a saved scan |
+| `explain ID --case CASE` | Show every step that led to a finding |
+| `report --case CASE -o FILE` | Export a saved scan as HTML, JSON or CSV |
+| `hashinfo HASH` | Suggest the type of a hash |
+| `jwtverify` | Check a JWT with a key you have |
+| `keycheck FILE` | Check a private or public key |
+| `doctor` | Show which extras and tools are installed |
+| `gui` | Open the window |
 
-There are three scan modes:
+The options you will use most:
 
-| Mode | Time limit | Use it for |
-|---|---:|---|
-| `--quick` | 30 s | A first look: text, common encodings, archives, network captures |
-| standard | 120 s | Also picture details and sound |
-| `--deep` | 300 s | Everything, including hidden pixel bits, reversed data, Base85 and Morse code |
-
-## What it finds
-
-| Kind of evidence | What forensick does with it |
+| Option | Purpose |
 |---|---|
-| **Text and encodings** | Flags, passwords, keys, tokens and hashes. Decodes Base64, Base32, Base85, hex, decimal codes, UTF-16, reversed data and whitespace messages |
-| **Archives** | Opens ZIP, TAR, gzip, bzip2 and xz, including damaged or joined ones. 7z, RAR and AES-encrypted ZIP with extras |
-| **Files inside files** | Data added after the end of a picture, and files buried in bigger ones |
-| **Pictures** | Metadata, lowest-bit messages in several colour orders, damaged PNGs. QR codes and OCR with extras |
-| **Network captures** | PCAP and PCAPNG: puts TCP streams back in order, reads DNS questions and UDP clues |
-| **Sound** | Phone tones (DTMF) and Morse code, with NumPy |
-| **Documents and databases** | SQLite, and PDF with extras |
-| **Disk images** | Deleted files on FAT disks. Other disk types with The Sleuth Kit |
+| `--quick`, `--deep` | Fast look (30 s), or every check (300 s). The default is in between (120 s) |
+| `--flag-prefix NAME` | Accept only flags that start with this. Can be repeated |
+| `--flags-only` | Print just the flags |
+| `-o FOLDER` | Name the results folder |
+| `--budget SECONDS` | Set your own time limit |
+| `--tools LIST` | Also run installed outside tools |
+| `--redact` | Hide flags, passwords and paths in the reports |
 
-## How it works
+Every command, option, limit and exit code is in the **[manual](docs/MANUAL.md)**.
 
-```mermaid
-flowchart TB
-    I["Your file or folder"] --> Q["Waiting list"]
-    Q --> T["Work out the real file type"]
-    T --> A["Run every analyzer that fits"]
-    A -->|"new data found inside"| Q
-    A -->|"flag, password, clue"| F["Finding, with its source"]
-    F --> R["Report: HTML, JSON, CSV, SQLite"]
-```
+## Results on real challenges
 
-Whatever comes out of a file goes back on the waiting list and is scanned too. That is how forensick follows a flag through a ZIP hidden behind a picture, then through two layers of Base64. Each piece remembers its parent, so every flag can be traced back.
+Version **0.4.0** was run on 33 public challenges from picoCTF, UTCTF, DownUnderCTF and TJCTF. The benchmark hasn't been repeated for 0.4.1.
 
-More diagrams: [How it works](docs/HOW-IT-WORKS.md).
-
-## Specs
-
-| Item | Details |
-|---|---|
-| Version | 0.4.1 |
-| Language | Python 3.11 or later |
-| Required packages | None. Extras are optional |
-| Runs on | Tested on Windows 11 with Python 3.14. Made for Linux and macOS too, but 0.4.1 hasn't been tested there |
-| Internet | Never used while scanning. Only the optional setup and the benchmark script download anything |
-| Your evidence | Opened for reading only. Files that come out of it are saved in the case folder, never run |
-| Output | `report.html`, `report.json`, `case.sqlite`, `timeline.csv` and an `artifacts` folder |
-| Default limits | 1,000 files, 5 levels deep, 64 MiB of each file in memory, 256 MiB extracted in total |
-| Tests | 109 automatic tests |
-
-## Results
-
-Version **0.4.0** was tested on 33 public challenges from picoCTF, UTCTF, DownUnderCTF and TJCTF. **This wasn't repeated for 0.4.1.**
-
-| Setup | Exact flags found |
+| Setup | Exact flags |
 |---|---:|
-| With the optional extras | 21 of 33 |
-| Plain Python only | 12 of 33 |
+| With optional extras | 21 of 33 |
+| Plain Python | 12 of 33 |
 
-The first 25 challenges were used to improve the tool, so its score on those is flattering. On the last 8, kept aside for a fair test, it found **2 of 8**. Expect it to speed up the routine part of a challenge, not to solve every one. [See every challenge](docs/RESULTS.md).
+25 of those challenges were used to improve the tool. On the 8 kept aside as a fair test, it found **2**. Use it to clear the routine checks quickly, not as a solver for everything. [Full results](docs/RESULTS.md)
 
-## Limits
+## Limitations
 
-- **A flag it lists is a candidate.** It can be a decoy or a wrong guess, so check where it came from before you submit it.
-- **Finding nothing isn't proof.** The report lists warnings about anything it couldn't read.
-- **It doesn't crack passwords.** You can give it one known password with `--password-file`.
-- **ROT13 and XOR aren't tried.** This is on purpose, because they produce too many false flags.
-- **It is not a sandbox.** Scan files you don't trust in a virtual machine.
+- A listed flag is a candidate. It can be a decoy or a wrong guess.
+- Finding nothing doesn't prove there is nothing. Read the warnings.
+- Passwords and hashes aren't cracked. ROT and XOR aren't tried.
+- Version 0.4.1 was tested on Windows 11 with Python 3.14. Linux and macOS haven't been tested with this version.
+- forensick never runs the files it scans, but it isn't a sandbox. Use a virtual machine for files you don't trust.
 
-Only scan files you are allowed to examine.
+Only examine files you have permission to examine.
 
-## Repository layout
+## Documentation
 
-```text
-forensick/
-├── forensick.pyz       The whole program in one file, ready to run
-├── forensick.cmd       Opens the window (Windows)
-├── setup-vision.cmd    Installs the optional extras (Windows)
-├── START_HERE.txt      Short offline instructions
-├── forensick/          Source code
-│   └── analyzers/      One file for each kind of evidence
-├── examples/           Demo files and the script that makes them
-├── tests/              109 automatic tests
-├── scripts/            Build, benchmark and OCR setup
-├── dist/               Installable package (wheel)
-├── docs/               Guides, diagrams, results and test logs
-├── SHA256SUMS.txt      Checksums of every file
-└── LICENSE             MIT license
-```
+| Document | Contents |
+|---|---|
+| [Installation guide](docs/INSTALL.md) | Every platform, optional extras, outside tools, updating and removing |
+| [Manual](docs/MANUAL.md) | All commands and options, reports, limits, safety and troubleshooting |
+| [Results](docs/RESULTS.md) | Every benchmark challenge and the test record |
+| [Changes in 0.4.1](docs/changes-0.4.1.md) | Security fixes and new checks |
+
+## Author
+
+**Sanan Chaudhary** · [@ch-sanan](https://github.com/ch-sanan)
 
 ## License
 
-forensick is released under the [MIT License](LICENSE). You may use, change and share it, as long as you keep the copyright notice. It comes without any warranty.
+Released under the [MIT License](LICENSE).

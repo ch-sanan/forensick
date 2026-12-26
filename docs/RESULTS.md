@@ -1,6 +1,6 @@
 # Benchmark results
 
-[Back to the README](../README.md)
+[README](../README.md) · [Manual](MANUAL.md)
 
 These results are for **version 0.4.0**. The benchmark wasn't repeated for 0.4.1, so don't quote them as a 0.4.1 score.
 
@@ -73,7 +73,7 @@ These results are for **version 0.4.0**. The benchmark wasn't repeated for 0.4.1
 - Answers were compared by their SHA-256 checksum, and no flags are stored in this repository.
 - It ran on Windows with Python 3.14.0. The versions of the extra packages are in `benchmark.html`.
 
-You can repeat it with the [benchmark script](USAGE.md#for-developers).
+You can repeat it with the [benchmark script](MANUAL.md#development).
 
 ## Tests of 0.4.1
 

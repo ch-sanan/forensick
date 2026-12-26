@@ -22,7 +22,7 @@ macOS or Linux
 
 Choose a new output directory for each scan, or omit -o for an automatic name.
 The core runs without pip. Optional media and document libraries add features.
-See README.md and docs/USAGE.md for setup, docs/changes-0.4.1.md for fixes and docs/benchmark.html
+See docs/INSTALL.md for setup, docs/MANUAL.md for all commands, docs/changes-0.4.1.md for fixes and docs/benchmark.html
 for the 0.4.0 results and limitations.
 
 Treat extracted files as untrusted. Redaction applies to reports and live findings.
