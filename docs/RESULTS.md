@@ -2,12 +2,13 @@
 
 [README](../README.md) · [Manual](MANUAL.md)
 
-These results are for **version 0.4.0**. The benchmark wasn't repeated for 0.4.1, so don't quote them as a 0.4.1 score.
+These results are for **version 0.4.0**. The benchmark wasn't repeated since, so don't quote them as a score of a later version.
 
 - [Summary](#summary)
 - [How to read this](#how-to-read-this)
 - [Every challenge](#every-challenge)
 - [How it was measured](#how-it-was-measured)
+- [Tests of 0.5.0](#tests-of-050)
 - [Tests of 0.4.1](#tests-of-041)
 - [Other files](#other-files)
 
@@ -75,6 +76,16 @@ These results are for **version 0.4.0**. The benchmark wasn't repeated for 0.4.1
 
 You can repeat it with the [benchmark script](MANUAL.md#development).
 
+## Tests of 0.5.0
+
+| Check | Result |
+|---|---|
+| Automatic tests | 126 run: 116 passed, 10 skipped, none failed |
+| Four large files made for the test, up to 1.2 GB | 19 of 19 flags. 0.4.1 found none of them ([details](changes-0.5.0.md#measured)) |
+| About 21,000 damaged files given to the file readers, and 600 to full deep scans | No crash or endless loop. Evidence files unchanged |
+
+The same features as for 0.4.1 haven't been tested, because they need extra packages or Linux.
+
 ## Tests of 0.4.1
 
 | Check | Result |
@@ -93,6 +104,8 @@ The skipped tests need extra packages or Linux. For 0.4.1, the OCR, QR, PDF, 7z 
 | [results.csv](results.csv) | All benchmark numbers |
 | [cases.json](cases.json) | Where each challenge file comes from, with its checksum |
 | [benchmark.html](benchmark.html) | The benchmark as a web page. Download it to view it |
+| [changes-0.5.0.md](changes-0.5.0.md) | Everything changed in 0.5.0 |
+| [tests-0.5.0.txt](tests-0.5.0.txt) | Full test log of 0.5.0 |
 | [changes-0.4.1.md](changes-0.4.1.md) | Everything fixed in 0.4.1 |
 | [review-0.3.md](review-0.3.md) | The earlier review of 0.3.0 |
 | [tests-0.4.1.txt](tests-0.4.1.txt) | Full test log of 0.4.1 |

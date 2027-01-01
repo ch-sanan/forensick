@@ -121,7 +121,7 @@ def native_fat(ctx, a):
                     if not deleted:
                         continue
                     size = int.from_bytes(entry[28:32],"little")
-                    if size == 0 or size>ctx.config.max_child_bytes or size>ctx.config.max_extracted_bytes-ctx.extracted_bytes:
+                    if size == 0 or size>min(ctx.memory_limit, ctx.child_limit):
                         ctx.warn(f"{a.id}: FAT deleted member skipped (empty/byte limit): {full_name}")
                         continue
                     count = math.ceil(size/cluster_bytes)
@@ -186,7 +186,7 @@ def recover(ctx,a):
             ctx.warn(f"{a.id}: deleted recovery count limit reached.")
             break
         inode,name=match.groups()
-        result,content=run([icat,"-r","-o",str(ctx.config.disk_offset),a.path,inode],True,ctx.config.max_child_bytes)
+        result,content=run([icat,"-r","-o",str(ctx.config.disk_offset),a.path,inode],True,ctx.memory_limit)
         if result["returncode"]==0 and result["status"]=="completed":
             ctx.derive(a,content,name or f"inode-{inode}.bin","tsk-deleted-recovery",
                        {"inode":inode,"sector_offset":ctx.config.disk_offset,"certainty":"recovery candidate; content may be overwritten"})

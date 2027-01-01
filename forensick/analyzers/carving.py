@@ -1,6 +1,6 @@
 """Find where embedded files end, and read damaged or unlisted compressed data.
 
-Every function works on bytes already in memory, with an explicit output limit.
+Every function accepts bytes or a memory map, so large files need not be loaded.
 """
 import bz2
 import lzma
@@ -16,6 +16,16 @@ MAGIC = {"gzip": b"\x1f\x8b", "bzip2": b"BZh", "xz": b"\xfd7zXZ\x00"}
 ERRORS = (zlib.error, lzma.LZMAError, OSError, EOFError, ValueError)
 
 
+def at(data, pos, signature):
+    """startswith() for bytes and memory maps alike."""
+    return pos >= 0 and data[pos:pos+len(signature)] == signature
+
+
+def slices(data, start, end):
+    for pos in range(start, end, 1 << 20):
+        yield data[pos:min(pos+(1 << 20), end)]
+
+
 @dataclass
 class Stream:
     data: bytes
@@ -23,33 +33,52 @@ class Stream:
     problem: str    # empty when every member passed its own integrity check
 
 
-def expand(data, kind, limit, start=0, tick=lambda: None):
-    """Decompress one or more members and keep whatever was readable before damage.
+def pieces(data, kind, state, start=0, tick=lambda: None, size=1 << 20):
+    """Decompress one or more members in blocks of at most size bytes.
 
-    Returns at most limit+1 bytes so that callers can recognize an oversized stream.
+    Yields everything readable before damage. state.end and state.problem describe the outcome.
     """
-    out, pos = bytearray(), start
-    while data.startswith(MAGIC[kind], pos):
+    pos, total = start, 0
+    state.end = start
+    while at(data, pos, MAGIC[kind]):
         decoder, fed, step = STREAMS[kind](), pos, 65536
-        while not decoder.eof and fed < len(data) and len(out) <= limit:
+        while not decoder.eof:
             tick()
             # zlib can copy its state, so a damaged block costs bytes instead of 64 KiB.
             saved = decoder.copy() if kind == "gzip" and step > 1 else None
-            block = data[fed:fed+step]
+            block = data[fed:fed+step] if kind == "gzip" or decoder.needs_input else b""
+            hungry = kind == "gzip" or decoder.needs_input
             try:
-                out += decoder.decompress(block, limit+1-len(out))
+                out = decoder.decompress(block, size)
             except ERRORS as exc:
                 if saved is not None:
                     decoder, step = saved, 1
                     continue
-                return Stream(bytes(out), len(data), f"damaged data after {len(out)} bytes ({exc})")
+                state.end, state.problem = len(data), f"damaged data after {total} bytes ({exc})"
+                return
             fed += len(block)
+            if kind == "gzip":
+                fed -= len(decoder.unused_data if decoder.eof else decoder.unconsumed_tail)
+            state.end = fed
+            total += len(out)
+            if out:
+                yield out
+            elif hungry and not block and not decoder.eof:
+                state.end, state.problem = len(data), f"stream is cut short, {total} bytes recovered"
+                return
+        pos = fed if kind == "gzip" else fed-len(decoder.unused_data)
+        state.end = pos
+
+
+def expand(data, kind, limit, start=0, tick=lambda: None):
+    """Decompress into memory. Returns at most limit+1 bytes so that callers can recognize an oversized stream."""
+    state, out = Stream(b"", start, ""), bytearray()
+    for block in pieces(data, kind, state, start, tick, min(limit+1, 1 << 20)):
+        out += block
         if len(out) > limit:
-            return Stream(bytes(out), fed, "output limit reached")
-        if not decoder.eof:
-            return Stream(bytes(out), len(data), f"stream is cut short, {len(out)} bytes recovered")
-        pos = fed-len(decoder.unused_data)
-    return Stream(bytes(out), pos, "")
+            return Stream(bytes(out[:limit+1]), state.end, "output limit reached")
+    state.data = bytes(out)
+    return state
 
 
 def inflate(data, start, stop, limit):
@@ -89,7 +118,7 @@ def zip_member(data, pos, limit, info=None):
     header leaves the size and checksum to a trailing descriptor.
     Returns None if nothing trustworthy can be read.
     """
-    if pos < 0 or pos+30 > len(data) or not data.startswith(LOCAL, pos):
+    if pos < 0 or pos+30 > len(data) or not at(data, pos, LOCAL):
         return None
     _, flags, method, _, _, crc, csize, usize, n, _ = struct.unpack_from("<5H3I2H", data, pos+4)
     start = header_end(data, pos)
@@ -109,7 +138,7 @@ def zip_member(data, pos, limit, info=None):
             return None
         body, end = result
         if deferred:
-            tail = end+4 if data.startswith(b"PK\x07\x08", end) else end
+            tail = end+4 if at(data, end, b"PK\x07\x08") else end
             if tail+12 > len(data):
                 return Member(name, body, end, False, bool(flags & 1))
             crc, end = int.from_bytes(data[tail:tail+4], "little"), tail+12
@@ -123,7 +152,7 @@ def zip_end(data, pos):
         if found < 0 or found+22 > len(data):
             return None
         size, offset, comment = struct.unpack_from("<IIH", data, found+12)
-        if found-size-offset == pos and data.startswith(CENTRAL, found-size):
+        if found-size-offset == pos and at(data, found-size, CENTRAL):
             return min(found+22+comment, len(data))
         found = data.find(EOCD, found+4)
     return None

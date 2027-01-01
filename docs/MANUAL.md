@@ -1,6 +1,6 @@
 # forensick manual
 
-Version 0.4.1 · [README](../README.md) · [Installation](INSTALL.md)
+Version 0.5.0 · [README](../README.md) · [Installation](INSTALL.md)
 
 - [Synopsis](#synopsis)
 - [Description](#description)
@@ -101,7 +101,7 @@ Opens a window for choosing a file or folder, a mode and a results folder. Needs
 |---|---|---|
 | `--quick` | off | Fast first look |
 | `--deep` | off | Every check |
-| `--budget SECONDS` | by mode | Time limit |
+| `--budget SECONDS` | by mode | Fixed time limit. Without it, large files get more time |
 | `--flag-prefix NAME` | any | Accept only flags with this exact prefix. Can be repeated |
 | `--password-file FILE` | none | One known password for a ZIP or PDF, in a UTF-8 text file |
 | `--disable LIST` | none | Skip these [analyzers](#analyzers) |
@@ -141,11 +141,11 @@ Opens a window for choosing a file or folder, a mode and a results folder. Needs
 
 | Option | Default | Purpose |
 |---|---:|---|
-| `--max-files NUMBER` | 1,000 | Artifacts, including unpacked files |
+| `--max-files NUMBER` | 5,000 | Artifacts, including unpacked files |
 | `--max-depth NUMBER` | 5 | Levels of files inside files |
-| `--max-file-mb SIZE` | 64 | Part of each file held in memory. The rest is still searched for text |
-| `--max-child-mb SIZE` | 16 | Size of one unpacked file |
-| `--max-extracted-mb SIZE` | 256 | Everything unpacked, together |
+| `--max-file-mb SIZE` | 64 | Part of each file held in memory. The rest is read from disk |
+| `--max-child-mb SIZE` | none | Hard limit for one unpacked file |
+| `--max-extracted-mb SIZE` | 2,048 or more | Everything unpacked, together. Grows to 20 times the input, up to 16,384, and never more than half of the free disk space |
 | `--max-findings NUMBER` | 10,000 | Findings saved |
 | `--max-decodes NUMBER` | 300 | Encoded pieces tried |
 | `--max-sqlite-rows NUMBER` | 10,000 | Database rows read |
@@ -256,7 +256,7 @@ forensick capture.pcapng --deep --focus flags,credentials
 forensick locked.zip --password-file pw.txt
 
 # Deleted files on a disk image
-forensick disk.img --recover-deleted --budget 300
+forensick disk.img --deep --recover-deleted
 
 # Windows memory image
 forensick memory.raw --profile memory-windows --symbols symbols/ --budget 900
@@ -282,15 +282,19 @@ forensick report --case case1 --format csv -o events.csv
 
 - **Time** is checked between steps, so a slow package can run a little over.
 - **Images** are checked up to 4 million pixels with Pillow. Without it, only 8-bit RGB and RGBA PNGs up to 1 million pixels.
-- **Decimal codes, Base85 and the deep text checks** cover the first 2 MiB of a file.
-- **Very large gzip, bzip2 and xz files** are searched for flags as a stream in `--deep` mode, up to the `--max-extracted-mb` limit.
+- **Large files** get 0.5, 1 or 2 more seconds per MiB in quick, standard and deep mode, up to 4 hours. Press Ctrl+C to stop early and keep the results so far.
+- **Past the first 64 MiB** of a file, encoded text longer than 64 KiB on one line may be read only in part. Pictures, audio and documents are parsed in the first 64 MiB or by their own package.
+- **After 300 encoded pieces** in one file, later ones are kept only if they hold a flag or a known file type.
+- **Embedded files** are saved up to 16 per type, plus one for every MiB of the file, up to 1,500.
+- **Packet captures** are read up to 2 million packets, 2,000 TCP directions and 128 MiB of TCP data.
+- **7z and RAR** members over 16 MiB are skipped.
 - **Not attempted:** password cracking, ROT, XOR, and running any file.
 
 ## Safety and privacy
 
 | Risk | What forensick does |
 |---|---|
-| An archive that unpacks to a huge size | Stops at the size, file and depth limits |
+| An archive that unpacks to a huge size | Stops at the size, file, depth and time limits, and uses at most half of the free disk space by default |
 | Archive names such as `../../x` | Reads the contents, but saves them under its own name |
 | Links that lead outside the folder | Doesn't follow them |
 | A program planted next to the evidence | Starts tools only from the system's PATH, never from the current folder |

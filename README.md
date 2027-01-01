@@ -20,7 +20,7 @@
 
 Unpack, decode and search any challenge file for flags, and trace every result back to its source.
 
-![Version 0.4.1](https://img.shields.io/badge/version-0.4.1-2ea44f)
+![Version 0.5.0](https://img.shields.io/badge/version-0.5.0-2ea44f)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![Required packages: none](https://img.shields.io/badge/required_packages-none-555)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -48,7 +48,8 @@ F00035  A00022 +0  high  CTF{follow_the_evidence}
 - **Recursive.** Everything found inside a file is scanned too, such as a ZIP behind a picture or Base64 inside Base64.
 - **Traceable.** Each flag comes with its file, byte offset and every decoding step.
 - **Offline.** Scans never use the internet and never open links found in the evidence.
-- **Portable.** One 68 KB file that runs on plain Python.
+- **Portable.** One small file that runs on plain Python.
+- **Ready for heavy files.** Disk images, memory dumps and big captures are read from disk, so they need little memory and no extra options.
 - **Made for damaged files.** Reads joined, cut-off and falsely locked archives, and repairs broken PNG signatures.
 
 | Evidence | Coverage |
@@ -154,7 +155,7 @@ Put `python3 forensick.pyz` before each command.
 | Locked ZIP or PDF | `locked.zip --password-file pw.txt` | For a password you know. It doesn't crack |
 | PDF | `file.pdf --deep` | Needs the `documents` extra |
 | Office document with macros | `file.doc --deep --tools olevba` | Needs olevba |
-| Disk image | `disk.img --recover-deleted --budget 300` | Built in for FAT. Others need The Sleuth Kit |
+| Disk image | `disk.img --deep --recover-deleted` | Built in for FAT. Others need The Sleuth Kit |
 | Memory image | `memory.raw --profile memory-windows --budget 900` | Needs Volatility 3 and local symbols |
 | Encoded text | `decode "Q1RGe2RlY29kZX0=" --deep` | Quotes keep the shell from changing it |
 | A whole folder | `evidence/ --deep --focus flags,credentials` | Keep result folders outside it |
@@ -178,7 +179,7 @@ The options you will use most:
 
 | Option | Purpose |
 |---|---|
-| `--quick`, `--deep` | Fast look (30 s), or every check (300 s). The default is in between (120 s) |
+| `--quick`, `--deep` | Fast look (30 s), or every check (300 s). The default is in between (120 s). Large files get more time |
 | `--flag-prefix NAME` | Accept only flags that start with this. Can be repeated |
 | `--flags-only` | Print just the flags |
 | `-o FOLDER` | Name the results folder |
@@ -190,7 +191,7 @@ Every command, option, limit and exit code is in the **[manual](docs/MANUAL.md)*
 
 ## Results on real challenges
 
-Version **0.4.0** was run on 33 public challenges from picoCTF, UTCTF, DownUnderCTF and TJCTF. The benchmark hasn't been repeated for 0.4.1.
+Version **0.4.0** was run on 33 public challenges from picoCTF, UTCTF, DownUnderCTF and TJCTF. The benchmark hasn't been repeated since.
 
 | Setup | Exact flags |
 |---|---:|
@@ -204,7 +205,7 @@ Version **0.4.0** was run on 33 public challenges from picoCTF, UTCTF, DownUnder
 - A listed flag is a candidate. It can be a decoy or a wrong guess.
 - Finding nothing doesn't prove there is nothing. Read the warnings.
 - Passwords and hashes aren't cracked. ROT and XOR aren't tried.
-- Version 0.4.1 was tested on Windows 11 with Python 3.14. Linux and macOS haven't been tested with this version.
+- Version 0.5.0 was tested on Windows 11 with Python 3.14. Linux and macOS haven't been tested with this version.
 - forensick never runs the files it scans, but it isn't a sandbox. Use a virtual machine for files you don't trust.
 
 Only examine files you have permission to examine.
@@ -216,6 +217,7 @@ Only examine files you have permission to examine.
 | [Installation guide](docs/INSTALL.md) | Every platform, optional extras, outside tools, updating and removing |
 | [Manual](docs/MANUAL.md) | All commands and options, reports, limits, safety and troubleshooting |
 | [Results](docs/RESULTS.md) | Every benchmark challenge and the test record |
+| [Changes in 0.5.0](docs/changes-0.5.0.md) | Large files |
 | [Changes in 0.4.1](docs/changes-0.4.1.md) | Security fixes and new checks |
 
 ## Author

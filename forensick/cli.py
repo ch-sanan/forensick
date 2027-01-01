@@ -33,9 +33,9 @@ def build_parser():
     scan.add_argument("paths", nargs="+", type=Path)
     scan.add_argument("-o", "--output", type=Path, help="New case directory (must not already exist)")
     modes = scan.add_mutually_exclusive_group()
-    modes.add_argument("--quick", action="store_true", help="Skip signal and pixel analysis, default 30-second budget")
-    modes.add_argument("--deep", action="store_true", help="Add extra decoders and pixel/PCM bitplane checks; default 300-second budget")
-    scan.add_argument("--budget", type=positive, help="Cooperative scan budget in seconds; native parser calls can overrun")
+    modes.add_argument("--quick", action="store_true", help="Skip signal and pixel analysis, 30-second budget, more for large files")
+    modes.add_argument("--deep", action="store_true", help="Add extra decoders and pixel/PCM bitplane checks; 300-second budget, more for large files")
+    scan.add_argument("--budget", type=positive, help="Fixed scan budget in seconds. By default it grows with large files; native parser calls can overrun")
     scan.add_argument("--flag-prefix", action="append", default=[], help="Exact prefix before {, e.g. VANGUARD; repeatable")
     scan.add_argument("--password-file", type=Path, help="One known password for local archive/PDF opening")
     scan.add_argument("--flags-only", action="store_true", help="Show a compact summary of unique flag candidates after scanning")
@@ -55,10 +55,10 @@ def build_parser():
     scan.add_argument("--key-password-file", type=Path, help="Single password for encrypted PEM/OpenSSH key validation")
     scan.add_argument("--tools", default="", help="Comma-separated opt-in tool adapters; see doctor")
     scan.add_argument("--tool-timeout", type=positive, default=20, help="Hard timeout per external command (seconds)")
-    scan.add_argument("--max-file-mb", type=positive, default=64, help="In-memory analyzer buffer size, MiB; text/hash stream scans the remainder unless --prefix-only")
-    scan.add_argument("--max-child-mb", type=positive, default=16, help="Maximum derived artifact size, MiB")
-    scan.add_argument("--max-extracted-mb", type=positive, default=256, help="Total queued derived artifact bytes, MiB")
-    scan.add_argument("--max-files", type=positive_int, default=1000)
+    scan.add_argument("--max-file-mb", type=positive, default=64, help="Part of each file held in memory, MiB. Larger files are read from disk unless --prefix-only")
+    scan.add_argument("--max-child-mb", type=positive, help="Hard limit for one unpacked file, MiB. By default only --max-extracted-mb applies")
+    scan.add_argument("--max-extracted-mb", type=positive, help="Everything unpacked together, MiB. Default: 2048 or 20 times the input, at most half of the free disk")
+    scan.add_argument("--max-files", type=positive_int, default=5000)
     scan.add_argument("--max-depth", type=positive_int, default=5)
     scan.add_argument("--max-findings", type=positive_int, default=10000)
     scan.add_argument("--max-decodes", type=positive_int, default=300)
@@ -142,7 +142,7 @@ def run_scan(args, inline=None):
         raise ValueError("Unknown analyzer in --disable; see plugins")
     if args.prefix_only and (tools or args.recover_deleted):
         raise ValueError("--prefix-only cannot be combined with full-file tools or disk recovery")
-    if max(args.max_file_mb, args.max_child_mb, args.max_extracted_mb) > 2**30 or args.audio_seconds > 10**8 or args.disk_offset > 2**53-1:
+    if max(args.max_file_mb, args.max_child_mb or 0, args.max_extracted_mb or 0) > 2**30 or args.audio_seconds > 10**8 or args.disk_offset > 2**53-1:
         raise ValueError("Requested size, offset or audio duration is out of range")
     if args.disk_offset < 0:
         raise ValueError("--disk-offset must be nonnegative")
@@ -174,8 +174,9 @@ def run_scan(args, inline=None):
     mode = "deep" if args.deep else "quick" if args.quick else "standard"
     config = Config(mode=mode, budget=args.budget or {"quick": 30, "standard": 120, "deep": 300}[mode],
                     max_depth=args.max_depth, max_files=args.max_files,
-                    max_file_bytes=max(1, int(args.max_file_mb*1024**2)), max_child_bytes=max(1, int(args.max_child_mb*1024**2)),
-                    max_extracted_bytes=max(1, int(args.max_extracted_mb*1024**2)), max_findings=args.max_findings,
+                    max_file_bytes=max(1, int(args.max_file_mb*1024**2)), max_child_bytes=max(1, int((args.max_child_mb or 16)*1024**2)),
+                    max_extracted_bytes=max(1, int((args.max_extracted_mb or 2048)*1024**2)), large_files=args.max_child_mb is None,
+                    auto_limits=[name for name, given in (("budget", args.budget), ("extracted", args.max_extracted_mb)) if given is None], max_findings=args.max_findings,
                     max_decode_candidates=args.max_decodes, flag_prefixes=args.flag_prefix, archive_password=password,
                     tools=tools, tool_timeout=args.tool_timeout, focus=focus, redact=args.redact, quiet=args.quiet or args.flags_only,
                     disable=disabled, disk_offset=args.disk_offset, prefix_only=args.prefix_only,
@@ -190,7 +191,7 @@ def run_scan(args, inline=None):
         source = ctx.output / "input.txt"
         source.write_bytes(inline.encode("utf-8"))
         args.paths = [source]
-    print(f"forensick {__version__} | {mode} | {config.budget:g}s budget", flush=True)
+    print(f"forensick {__version__} | {mode} | {config.budget:g}s budget{' (more for large files)' if args.budget is None else ''}", flush=True)
     result = ctx.run(args.paths)
     save(result, ctx.output)
     counts = Counter(f["category"] for f in result["findings"])

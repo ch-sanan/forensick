@@ -1,4 +1,4 @@
-forensick 0.4.1   |   CTF forensics
+forensick 0.5.0   |   CTF forensics
 
 Extract the whole ZIP before launching. You need Python 3.11 or later.
 

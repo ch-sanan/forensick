@@ -1,7 +1,10 @@
 """Bounded breadth-first artifact processing and provenance tracking."""
 import hashlib
+import mmap
 import os
+import shutil
 import stat
+import sys
 import time
 from collections import deque
 from dataclasses import asdict
@@ -18,6 +21,11 @@ def is_link(path):
     if hasattr(path, "is_junction"):
         return path.is_junction()
     return getattr(path.lstat(), "st_reparse_tag", None) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1)
+
+
+MIB = 1024*1024
+FREE_SPACE = 512*MIB        # Never fill the disk completely.
+SECONDS_PER_MIB = {"quick": 0.5, "standard": 1, "deep": 2}
 
 
 class BudgetExpired(Exception):
@@ -49,6 +57,37 @@ class Context:
         self.tool_runs = []
         self.status = "complete"
         self.input_paths = []
+        self.last_progress = self.started
+
+    @property
+    def memory_limit(self):
+        """Largest unpacked file that is held in memory."""
+        return max(self.config.max_child_bytes, 64*MIB) if self.config.large_files else self.config.max_child_bytes
+
+    @property
+    def child_limit(self):
+        """Largest unpacked file that may be written."""
+        left = self.config.max_extracted_bytes-self.extracted_bytes-self.work_bytes
+        return left if self.config.large_files else min(left, self.config.max_child_bytes)
+
+    def scale_limits(self):
+        """Large evidence needs more room than the defaults for small files."""
+        if "extracted" in self.config.auto_limits:
+            total = 0
+            for a in self.artifacts:
+                try:
+                    total += Path(a.path).stat().st_size
+                except OSError:
+                    pass
+            room = max(0, shutil.disk_usage(self.output).free-FREE_SPACE)//2
+            self.config.max_extracted_bytes = min(max(2048*MIB, 20*total), 16384*MIB, max(room, 1))
+
+    def progress(self, a, done):
+        """One short line every few seconds while a large file is read, only in a terminal."""
+        now = time.perf_counter()
+        if now-self.last_progress >= 5 and sys.stderr is not None and sys.stderr.isatty():
+            self.last_progress = now
+            print(f"  {a.id}: {done//MIB} of {a.size//MIB} MiB searched, {now-self.started:.0f} s", file=sys.stderr, flush=True)
 
     def checkpoint(self):
         if time.perf_counter() - self.started >= self.config.budget:
@@ -77,7 +116,7 @@ class Context:
         member = method in {"zip-extract", "tar-extract", "7z-extract", "rar-extract", "pdf-attachment", "sqlite-blob"}
         if not data and not member:
             return None
-        if len(data) > self.config.max_child_bytes:
+        if len(data) > self.memory_limit:
             self.warn(f"{parent.id}: derived artifact exceeds per-child limit ({method}).")
             return None
         if self.extracted_bytes + self.work_bytes + len(data) > self.config.max_extracted_bytes:
@@ -98,6 +137,60 @@ class Context:
         self.extracted_bytes += len(data)
         return self.enqueue(path, name, parent.id, method, parent.depth+1, metadata)
 
+    def derive_stream(self, parent, blocks, name, method, metadata=None, errors=(OSError,)):
+        """Like derive(), for content of any size. blocks is an iterable of bytes, written as it arrives.
+
+        Keeps what was readable before damage or a limit, and records the reason.
+        """
+        self.checkpoint()
+        if parent.depth >= self.config.max_depth:
+            self.warn(f"{parent.id}: depth limit reached.")
+            return None
+        if len(self.artifacts) >= self.config.max_files:
+            self.warn("Artifact limit reached; additional files were skipped.")
+            return None
+        path = self.output / "artifacts" / f"A{len(self.artifacts)+1:05d}_{safe_name(name)}"
+        digest, size, problem, limit, checked = hashlib.sha256(), 0, "", self.child_limit, 0
+        kept = False
+        try:
+            with path.open("xb") as f:
+                blocks = iter(blocks)
+                while not problem:
+                    self.checkpoint()
+                    try:
+                        block = next(blocks, None)
+                    except errors as exc:
+                        problem = f"damaged or unreadable after {size} bytes ({type(exc).__name__})"
+                        break
+                    if block is None:
+                        break
+                    if size+len(block) > limit:
+                        block = block[:max(0, limit-size)]
+                        problem = f"size limit reached, only the first {size+len(block)} bytes were saved"
+                    if size >= checked:
+                        checked = size+64*MIB
+                        if shutil.disk_usage(self.output).free < FREE_SPACE:
+                            problem = f"disk is almost full, only the first {size} bytes were saved"
+                            break
+                    f.write(block)
+                    digest.update(block)
+                    size += len(block)
+            if problem:
+                self.warn(f"{parent.id}: {terminal(name, 200)}: {problem}.")
+            key = (parent.id, digest.hexdigest())
+            if not size or key in self.derived_keys:
+                return None
+            self.derived_keys.add(key)
+            self.extracted_bytes += size
+            kept = True
+        finally:
+            if not kept:
+                path.unlink(missing_ok=True)
+        metadata = dict(metadata or {})
+        if problem:
+            metadata["integrity_problem"] = problem
+        return self.enqueue(path, name, parent.id, method, parent.depth+1, metadata)
+
     def add(self, artifact, category, title, value, confidence="medium", method="content",
             offset=None, details=None):
         self.checkpoint()
@@ -106,8 +199,10 @@ class Context:
         if key in self.finding_keys:
             return
         if len(self.findings) >= self.config.max_findings:
-            self.warn("Finding limit reached.")
-            return
+            # Thousands of addresses in a disk image must not push out the flag.
+            self.warn("Finding limit reached. Later flags, keys and archive findings are still listed.")
+            if category not in {"flag", "key", "archive", "anomaly"} or len(self.findings) >= 2*self.config.max_findings:
+                return
         self.finding_keys.add(key)
         f = Finding(f"F{len(self.findings)+1:05d}", artifact.id, category, title, value,
                     confidence, method, offset, details or {})
@@ -170,6 +265,9 @@ class Context:
             return
         artifact.size = path.stat().st_size
         artifact.metadata["filesystem_mtime_epoch"] = path.stat().st_mtime
+        if "budget" in self.config.auto_limits:
+            extra = max(0, artifact.size-16*MIB)/MIB*SECONDS_PER_MIB[self.config.mode]
+            self.config.budget = min(self.config.budget+extra, max(self.config.budget, 4*3600))
         with path.open("rb") as f:
             data = f.read(self.config.max_file_bytes)
         self.checkpoint()
@@ -181,8 +279,10 @@ class Context:
         if artifact.hash_scope != "full" and not self.config.prefix_only:
             from .streaming import scan_tail
             scan_tail(self, artifact, data)
-            artifact.metadata["structural_scope"] = f"First {len(data)} bytes buffered; file-backed parsers may inspect more"
-            self.warn(f"{artifact.id}: full-file hash/text stream processed; in-memory structural analysis uses first {len(data)} bytes.")
+            artifact.metadata["structural_scope"] = (f"Text, encodings, archives, embedded files and network packets: whole file. "
+                                                     f"Other parsers: first {len(data)} bytes, or the file itself")
+            if artifact.kind not in {"unknown", "text", "pcap", "pcapng", "zip", "gzip", "bzip2", "xz", "tar", "sqlite"}:
+                self.warn(f"{artifact.id}: {artifact.kind} structure was checked in the first {len(data)} bytes. The whole file was searched for text, encodings and embedded files.")
         elif artifact.hash_scope != "full":
             self.warn(f"{artifact.id}: only first {len(data)} of {artifact.size} bytes inspected by built-ins; hash is prefix-only.")
         cache_key = (artifact.sha256, artifact.size, artifact.hash_scope)
@@ -196,8 +296,35 @@ class Context:
             artifact.status = "duplicate"
             return
         artifact.status = "analyzing"
-        for analyzer in ANALYZERS:
+        whole = None
+        if artifact.hash_scope == "full" and len(data) < artifact.size:
+            try:
+                with path.open("rb") as f:
+                    whole = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+            except (OSError, ValueError, OverflowError) as exc:
+                self.warn(f"{artifact.id}: cannot map the whole file ({exc}). Archives and packets are checked in the first {len(data)} bytes.")
+        try:
+            self.inspect(ANALYZERS, artifact, data, whole)
+        finally:
+            if whole is not None:
+                try:
+                    whole.close()
+                except BufferError:
+                    pass    # An aborted parser still holds a view. It is released with that parser.
+        if self.config.tools and not artifact.metadata.get("tool_output"):
+            run_selected(self, artifact)
+        if self.config.recover_deleted and artifact.parent is None:
+            from .recovery import recover
+            recover(self, artifact)
+        if reusable:
+            self.seen[cache_key] = artifact.id
+        artifact.status = "analyzed" if artifact.hash_scope == "full" else "partial"
+
+    def inspect(self, analyzers, artifact, buffered, whole):
+        """Analyzers marked WHOLE_FILE read large files through a memory map instead of the buffered start."""
+        for analyzer in analyzers:
             self.checkpoint()
+            data = whole if whole is not None and getattr(analyzer, "WHOLE_FILE", False) else buffered
             if analyzer.NAME in self.config.disable:
                 continue
             if artifact.hash_scope != "full" and self.config.prefix_only and analyzer.NAME in {"archives", "advanced-archives", "documents", "audio"}:
@@ -209,19 +336,12 @@ class Context:
                     raise
                 except Exception as exc:
                     self.warn(f"{artifact.id}/{analyzer.NAME}: {type(exc).__name__}: {str(exc)[:200]}")
-        if self.config.tools and not artifact.metadata.get("tool_output"):
-            run_selected(self, artifact)
-        if self.config.recover_deleted and artifact.parent is None:
-            from .recovery import recover
-            recover(self, artifact)
-        if reusable:
-            self.seen[cache_key] = artifact.id
-        artifact.status = "analyzed" if artifact.hash_scope == "full" else "partial"
 
     def run(self, paths):
         try:
             for path in paths:
                 self.add_input(path)
+            self.scale_limits()
             while self.queue:
                 a = self.queue.popleft()
                 try:

@@ -6,6 +6,8 @@ import re
 NAME = "text"
 DEFAULT_FLAG = rb"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9_]{1,31}\{[^\x00-\x1f\x7f{}]{1,256}\}"
 CREDENTIAL = re.compile(rb'''(?i)(?<![\w.-])([\w.-]{0,128}(?:password|passwd|pwd|username|user_name|api[_-]?key|secret|access[_-]?token)[\w.-]{0,128})["']?\s*[:=]\s*["']?([^\s"'<>;,}{]{1,256})''')
+CREDENTIAL_WORDS = (b"password", b"passwd", b"pwd", b"username", b"user_name", b"apikey", b"api_key", b"api-key", b"secret",
+                    b"accesstoken", b"access_token", b"access-token")
 KEY = re.compile(rb"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")
 JWT = re.compile(rb"(?<![A-Za-z0-9_-])(eyJ[A-Za-z0-9_-]{4,4096})\.(eyJ[A-Za-z0-9_-]{4,8192})\.([A-Za-z0-9_-]{0,1024})(?![A-Za-z0-9_-])")
 HASH = re.compile(rb"(?<![a-zA-Z0-9])(?:[a-fA-F0-9]{128}|[a-fA-F0-9]{64}|[a-fA-F0-9]{40}|[a-fA-F0-9]{32})(?![a-zA-Z0-9])")
@@ -64,7 +66,8 @@ def matches(ctx, data):
             if binary is None:
                 from ..util import textlike
                 binary = len(data)>512 and not textlike(data[:1024])
-            if binary:
+            # A window can start as text and continue as random data, so look around the match too.
+            if binary or len(data)>512 and not textlike(data[max(0, m.start()-256):m.end()+256]):
                 continue
         try:
             value = m.group().decode("utf-8")
@@ -89,7 +92,8 @@ def scan_text(ctx, a, data, base=0, method="raw-bytes"):
         if a.method.startswith(("ocr-", "image-ocr")):
             confidence = "low" if any(ch.isspace() for ch in value) else "medium"
         ctx.add(a, "flag", "Flag candidate", value, confidence, method, offset(m.start()))
-    for m in CREDENTIAL.finditer(data):
+    lower = data.lower()
+    for m in CREDENTIAL.finditer(data) if any(word in lower for word in CREDENTIAL_WORDS) else ():
         key, value = (v.decode("utf-8", "replace") for v in m.groups())
         ctx.add(a, "credential", "Credential assignment candidate", f"{key}={value}", "medium", method,
                 offset(m.start()), {"field": key, "value": value, "verified": False})
@@ -104,16 +108,16 @@ def scan_text(ctx, a, data, base=0, method="raw-bytes"):
             scan_key(ctx, a, data[m.start():end+len(end_marker)], offset(m.start()))
             ctx.derive(a, data[m.start():end+len(end_marker)], "private-key.pem", "pem-extract",
                        {"source_offset": offset(m.start()), "validity": "not cryptographically checked"})
-    for m in re.finditer(rb"(?im)Authorization:\s*Basic\s+([A-Za-z0-9+/=]{4,2048})", data):
+    for m in re.finditer(rb"(?im)Authorization:\s*Basic\s+([A-Za-z0-9+/=]{4,2048})", data) if b"authorization:" in lower else ():
         try:
             decoded = base64.b64decode(m[1], validate=True).decode("utf-8")
             if ":" in decoded:
                 ctx.add(a, "credential", "HTTP Basic credentials", decoded, "high", method, offset(m.start()), {"verified": False})
         except (ValueError, UnicodeError):
             pass
-    for m in re.finditer(rb"(?im)(?:Authorization:\s*Bearer\s+|(?:Set-)?Cookie:\s*)([^\r\n\x00]{1,2048})", data):
+    for m in re.finditer(rb"(?im)(?:Authorization:\s*Bearer\s+|(?:Set-)?Cookie:\s*)([^\r\n\x00]{1,2048})", data) if b"authorization:" in lower or b"cookie:" in lower else ():
         ctx.add(a, "token", "Bearer token or cookie", m[1].decode("utf-8", "replace"), "medium", method, offset(m.start()))
-    for m in JWT.finditer(data):
+    for m in JWT.finditer(data) if b"eyJ" in data else ():
         try:
             header = json.loads(base64.urlsafe_b64decode(m[1]+b"="*((-len(m[1]))%4)))
             payload = json.loads(base64.urlsafe_b64decode(m[2]+b"="*((-len(m[2]))%4)))
@@ -135,6 +139,8 @@ def scan_text(ctx, a, data, base=0, method="raw-bytes"):
         ctx.add(a, "hash", "Hex digest candidate", m.group().decode(), "low", method, offset(m.start()),
                 {"possible_formats": {32: "MD5 / NTLM / arbitrary 128-bit value", 40: "SHA-1 / arbitrary 160-bit value", 64: "SHA-256 / arbitrary 256-bit value", 128: "SHA-512 / arbitrary 512-bit value"}[size]})
     for regex, label in ((URL, "URL"), (MAIL, "Email"), (IP, "IPv4 address")):
+        if label == "URL" and b"://" not in data:
+            continue
         for i, m in enumerate(regex.finditer(data)):
             if i >= 500:
                 break

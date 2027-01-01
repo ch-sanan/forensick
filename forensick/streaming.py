@@ -21,11 +21,16 @@ def scan_tail(ctx, a, prefix):
                 base = inspected-len(overlap)
                 inspected += len(chunk)
                 a.inspected_bytes = inspected
+                ctx.progress(a, inspected)
+                if not chunk.strip(b"\0") and not overlap.strip(b"\0"):
+                    overlap = window[-65536:]
+                    continue        # Empty disk space
                 if "text" not in ctx.config.disable:
                     text.scan_text(ctx, a, window, base, "streamed-bytes")
                     text.scan_utf16(ctx, a, window, base)
                 if "decode" not in ctx.config.disable:
                     decode.analyze(ctx, a, window, base=base, allow_deep=False)
+                    decode.deep_window(ctx, a, window[-len(chunk)-8192:], inspected-len(chunk)-min(8192, len(overlap)))
                 overlap = window[-65536:]
     finally:
         a.sha256 = digest.hexdigest()

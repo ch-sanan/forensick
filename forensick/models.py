@@ -35,6 +35,10 @@ class Config:
     max_recover: int = 100
     symbol_dirs: list[str] = field(default_factory=list)
     max_sqlite_rows: int = 10000
+    # Unpack files of any size to disk, within max_extracted_bytes. Off means max_child_bytes is a hard limit.
+    large_files: bool = False
+    # Limits that grow with the input: "budget", "extracted".
+    auto_limits: list[str] = field(default_factory=list)
 
 
 @dataclass

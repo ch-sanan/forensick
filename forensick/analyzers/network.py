@@ -5,6 +5,9 @@ import struct
 from collections import defaultdict
 
 NAME = "network"
+WHOLE_FILE = True
+MAX_PACKETS = 2000000
+MAX_STREAM_BYTES = 128*1024*1024    # All TCP directions together, held in memory
 
 
 def supports(a, data):
@@ -118,7 +121,7 @@ def reassemble(segments):
 def ng_packets(ctx, a, data):
     """Yield interface, link type, UTC time and bytes from PCAPNG blocks."""
     pos, section, endian = 0, -1, None
-    for _ in range(200000):
+    for _ in range(2*MAX_PACKETS):
         ctx.checkpoint()
         if pos == len(data):
             return
@@ -133,7 +136,7 @@ def ng_packets(ctx, a, data):
         kind, size = struct.unpack_from(endian+"II", data, pos)
         if size < 12 or size % 4 or size > len(data)-pos or struct.unpack_from(endian+"I", data, pos+size-4)[0] != size:
             raise ValueError(f"invalid PCAPNG block length at {pos}")
-        body = memoryview(data)[pos+8:pos+size-4]
+        body = data[pos+8:pos+size-4]
         pos += size
         if kind == 0x0a0d0d0a:
             if len(body) < 16 or struct.unpack_from(endian+"H",body,4)[0] != 1:
@@ -206,12 +209,13 @@ def classic_packets(ctx, a, data):
 def analyze(ctx, a, data):
     flows = defaultdict(list)
     datagrams, ports = {}, {}
-    flow_sizes = defaultdict(int)
+    flow_sizes, total = defaultdict(int), 0
+    flow_limit = 2000 if ctx.config.large_files else 256
     dns, links, packets = [], set(), 0
     first_time, last_time = None, None
     reader = ng_packets if a.kind == "pcapng" else classic_packets
     stream = reader(ctx, a, data)
-    while packets < 100000:
+    while packets < MAX_PACKETS:
         try:
             interface, linktype, timestamp, payload = next(stream)
         except StopIteration:
@@ -236,11 +240,12 @@ def analyze(ctx, a, data):
         proto, src, sport, dst, dport, seq, body = result
         if proto == "tcp" and body:
             key = (src, sport, dst, dport, *interface)
-            if key not in flows and len(flows) >= 256:
+            if key not in flows and len(flows) >= flow_limit:
                 ctx.warn(f"{a.id}: TCP flow limit reached.")
                 continue
-            if flow_sizes[key]+len(body) <= ctx.config.max_child_bytes:
+            if flow_sizes[key]+len(body) <= ctx.memory_limit and total+len(body) <= MAX_STREAM_BYTES:
                 flows[key].append((seq, body))
+                total += len(body)
                 flow_sizes[key] += len(body)
             else:
                 ctx.warn(f"{a.id}: TCP flow byte limit reached.")
@@ -269,7 +274,7 @@ def analyze(ctx, a, data):
                     ctx.add(a, "ioc", "DNS question", name, "high", "pcap-dns", details={"packet": packets, "timestamp_epoch": timestamp})
             except ValueError:
                 pass
-    if packets >= 100000:
+    if packets >= MAX_PACKETS:
         ctx.warn(f"{a.id}: packet-count limit reached.")
     a.metadata["pcap"] = {"packets": packets, "linktype": next(iter(links)) if len(links) == 1 else None, "linktypes": sorted(links), "tcp_directions": len(flows),
                           "first_timestamp_epoch": first_time, "last_timestamp_epoch": last_time}

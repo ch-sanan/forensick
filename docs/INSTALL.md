@@ -22,7 +22,7 @@
 | Window mode | Python with Tk. The Windows installer includes it |
 | Internet | Only to download forensick and its extras. Scans are offline |
 
-Version 0.4.1 was tested on Windows 11 with Python 3.14. The Linux and macOS steps below haven't been tested with this version.
+Version 0.5.0 was tested on Windows 11 with Python 3.14. The Linux and macOS steps below haven't been tested with this version.
 
 ## Choose a method
 
@@ -56,7 +56,7 @@ You should see six flags.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ./dist/forensick_ctf-0.4.1-py3-none-any.whl
+python -m pip install ./dist/forensick_ctf-0.5.0-py3-none-any.whl
 forensick --version
 ```
 
@@ -78,7 +78,7 @@ You should see six flags. To open the window instead, double-click `forensick.cm
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\dist\forensick_ctf-0.4.1-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\dist\forensick_ctf-0.5.0-py3-none-any.whl
 .\.venv\Scripts\forensick.exe --version
 ```
 
@@ -104,7 +104,7 @@ py -3 -m venv .venv
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "./dist/forensick_ctf-0.4.1-py3-none-any.whl[vision,media,documents,archives,crypto]"
+python -m pip install "./dist/forensick_ctf-0.5.0-py3-none-any.whl[vision,media,documents,archives,crypto]"
 python scripts/setup_ocr.py --installed
 ```
 
@@ -112,7 +112,7 @@ python scripts/setup_ocr.py --installed
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install ".\dist\forensick_ctf-0.4.1-py3-none-any.whl[vision,media,documents,archives,crypto]"
+.\.venv\Scripts\python.exe -m pip install ".\dist\forensick_ctf-0.5.0-py3-none-any.whl[vision,media,documents,archives,crypto]"
 .\.venv\Scripts\python.exe scripts\setup_ocr.py --installed
 ```
 
